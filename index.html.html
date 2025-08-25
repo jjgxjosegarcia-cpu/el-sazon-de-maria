@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>El Sazón de María — POS v3</title>
+  <meta name="theme-color" content="#0b3a4a" />
+  <style>
+    :root{
+      --bg:#082836;--panel:#0f3b4c;--card:#0e3140;--muted:#9fb9c5;--brand:#10b3b6;--accent:#ff7d8f;--ok:#16a34a;--warn:#f8b400;--danger:#ef4444;
+      --ring:0 10px 30px rgba(0,0,0,.25)
+    }
+    *{box-sizing:border-box} html,body{height:100%} body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu; background:radial-gradient(70vmax 70vmax at 80% 80%,#0b3a4a33 0,#0b3a4a00 60%),radial-gradient(60vmax 60vmax at 20% 80%,#08324533 0,#08324500 60%),linear-gradient(180deg,#093040 0,#082836 100%); color:#e6f0f3}
+    header{position:sticky;top:0;z-index:20;background:#0b3a4ab3;backdrop-filter:blur(8px);border-bottom:1px solid #0c4a5c}
+    .container{max-width:1200px;margin:auto;padding:12px}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .nav button{background:#0f3b4c;border:1px solid #115466;color:#e6f0f3;border-radius:10px;padding:8px 12px}
+    .pill{border-radius:9999px;padding:6px 10px;background:#0f3b4c;border:1px solid #0d5569}
+    .btn{border:0;border-radius:12px;padding:10px 14px;font-weight:600;color:#07232f;background:#10b3b6}
+    .btn.ok{background:var(--ok);color:#07232f}
+    .btn.warn{background:var(--warn);color:#07232f}
+    .btn.ghost{background:#0f3b4c;color:#e6f0f3;border:1px solid #0d5569}
+    .btn.danger{background:var(--danger);color:#fff}
+    input,select,textarea{background:#0e3140;border:1px solid #0d5569;color:#e6f0f3;border-radius:10px;padding:10px}
+    .grid{display:grid;gap:12px}
+    .two{grid-template-columns:1fr 1fr}
+    .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .four{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .panel{background:var(--panel);border:1px solid #0c4a5c;border-radius:16px;padding:12px;box-shadow:var(--ring)}
+    .card{background:var(--card);border:1px solid #0c4a5c;border-radius:16px;padding:12px}
+    .muted{color:#9fb9c5}
+    .tag{font-size:11px;padding:2px 6px;border-radius:9999px;background:#0b495f;border:1px solid #0d5569;display:inline-block}
+    .list{max-height:55vh;overflow:auto}
+    dialog{border:none;border-radius:16px;background:#0f3b4c;color:#e6f0f3;box-shadow:var(--ring)}
+    dialog::backdrop{background:rgba(0,0,0,.55)}
+    #auth{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(6,25,34,.55);backdrop-filter:blur(4px);z-index:50}
+    #auth .box{width:min(420px,94vw)}
+    .hidden{display:none!important}
+    .kchip{border-radius:9999px;padding:2px 8px;font-size:11px}
+    .k{background:#143c67} .d{background:#4a2146}
+    .status{font-size:12px}
+    @media (max-width:920px){ .four{grid-template-columns:repeat(2,1fr)} .three{grid-template-columns:repeat(2,1fr)} }
+  </style>
+</head>
+<body>
+  <div id="auth">
+    <div class="box panel">
+      <div class="row" style="align-items:center;gap:12px">
+        <div style="width:64px;height:64px;border-radius:14px;background:#0d5569;display:flex;align-items:center;justify-content:center"><span>👤</span></div>
+        <div>
+          <div style="font-weight:700">Acceso</div>
+          <div class="muted" style="font-size:12px">Admin por defecto: <b>admin</b> / <b>1234</b>. Cambia en <b>Admin → Usuarios</b>.</div>
+        </div>
+      </div>
+      <div class="grid two" style="margin-top:10px">
+        <input id="loginUser" placeholder="Usuario"/>
+        <input id="loginPin" placeholder="PIN"/>
+      </div>
+      <div class="row" style="margin-top:10px;justify-content:flex-end">
+        <button id="btnLogin" class="btn">Entrar</button>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="container row" style="align-items:center;justify-content:space-between">
+      <div class="row" style="align-items:center;gap:10px">
+        <div id="brandLogo" style="width:28px;height:28px;border-radius:8px;background:#10b3b6"></div>
+        <div style="font-weight:800" id="brandName">El Sazón de María — POS v3</div>
+        <div class="muted" style="font-size:12px">Coral Glass · Cocina & Bebidas</div>
+      </div>
+      <div class="nav row" style="gap:6px">
+        <button id="navPos">POS</button>
+        <button id="navProd">Producción</button>
+        <button id="navInv">Inventario</button>
+        <button id="navPromos">Promos</button>
+        <button id="navNomina">Nómina</button>
+        <button id="navRem">Recordatorios</button>
+        <button id="navAdmin">Admin</button>
+        <button id="btnFull" class="pill">Pantalla completa</button>
+        <button id="btnLogout" class="pill" style="background:#4a1a1a;border-color:#6c1e1e">Salir</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" id="app" style="padding:12px 12px 48px">
+    <!-- POS / Ventas -->
+    <section id="viewPos" class="grid two" style="align-items:start">
+      <div>
+        <div class="row" style="gap:8px">
+          <input id="search" placeholder="Buscar…" style="flex:1"/>
+          <select id="selCat"><option>Todo</option></select>
+          <button id="btnClear" class="pill">Limpiar</button>
+        </div>
+        <div id="catalog" class="grid four" style="margin-top:12px"></div>
+      </div>
+      <aside class="panel">
+        <div class="grid two">
+          <input id="inpMesa" placeholder="Mesa #"/>
+          <input id="inpMesero" placeholder="Meser@"/>
+        </div>
+        <div class="grid two" style="margin-top:8px">
+          <select id="selPromo"><option value="0">Sin promo (0%)</option><option value="10">Promo 10%</option><option value="15">Promo 15%</option></select>
+          <div class="row" style="gap:8px"><label class="muted" style="font-size:12px">Propina (%)</label><input id="tipPct" value="10" style="width:80px"></div>
+        </div>
+        <div class="muted" style="margin:8px 0">Agrega platillos para empezar</div>
+        <div id="cart" class="card list"></div>
+        <div style="font-size:13px;margin-top:8px" class="muted">
+          <div>Sub: $<b id="sumSub">0.00</b></div>
+          <div>Promo: -$<b id="sumPromo">0.00</b></div>
+          <div>IVA: $<b id="sumIva">0.00</b></div>
+          <div>Propina: $<b id="sumTip">0.00</b></div>
+          <div style="font-size:16px;color:#fff;margin-top:6px">Total: $<b id="sumTotal">0.00</b></div>
+        </div>
+        <div class="row" style="margin-top:10px">
+          <button id="btnHold" class="btn ghost" style="flex:1">Guardar mesa</button>
+          <button id="btnSend" class="btn" style="flex:1">Enviar a Cocina/Bebidas</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnCharge" class="btn ok" style="flex:1">Cobrar & Ticket</button>
+          <button id="btnCancel" class="btn ghost" style="flex:1">Cancelar</button>
+        </div>
+      </aside>
+
+      <div class="panel" style="grid-column:1 / -1">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div style="font-weight:700">Mesas guardadas</div>
+          <button id="btnHoldsClear" class="pill">Vaciar</button>
+        </div>
+        <div id="holds" class="grid two" style="margin-top:8px"></div>
+      </div>
+    </section>
+
+    <!-- Producción -->
+    <section id="viewProd" class="hidden grid two" style="align-items:start">
+      <div class="panel">
+        <div style="font-weight:700;margin-bottom:6px">Cocina</div>
+        <div id="qK" class="grid two list"></div>
+      </div>
+      <div class="panel">
+        <div style="font-weight:700;margin-bottom:6px">Bebidas</div>
+        <div id="qD" class="grid two list"></div>
+      </div>
+    </section>
+
+    <!-- Inventario -->
+    <section id="viewInv" class="hidden panel">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <div style="font-weight:800">Inventario</div>
+        <div class="row" style="gap:6px">
+          <button id="btnMenuEditor" class="pill">Editar menú</button>
+          <button id="btnBranding" class="pill">Ajustes del negocio</button>
+        </div>
+      </div>
+      <div id="invList" class="grid three list" style="margin-top:10px"></div>
+    </section>
+
+    <!-- Promos -->
+    <section id="viewPromos" class="hidden panel">
+      <div class="row" style="gap:10px;align-items:end">
+        <div>
+          <label class="muted" style="font-size:12px">Promo activa (%)</label>
+          <input id="cfgPromo" value="0" style="width:100px"/>
+        </div>
+        <button id="btnSavePromo" class="btn">Guardar</button>
+      </div>
+      <div class="muted" style="margin-top:6px">Se aplica al seleccionar una promoción distinta de 0% en POS.</div>
+    </section>
+
+    <!-- Nómina -->
+    <section id="viewNomina" class="hidden panel">
+      <div style="font-weight:800">Nómina</div>
+      <div class="muted" style="margin-top:4px;font-size:13px">Llena percepciones y deducciones. Puedes escribir porcentajes (ej. <b>9%</b>) o montos directos (ej. <b>350</b>) en ISR/IMSS/INFONAVIT. Marca si los vales cuentan como ingreso.</div>
+      <div id="payList" class="grid two list" style="margin-top:10px"></div>
+    </section>
+
+    <!-- Recordatorios -->
+    <section id="viewRem" class="hidden panel">
+      <div class="row" style="gap:8px">
+        <input id="remText" placeholder="Recordatorio (pedir camarón, pagar proveedor…)">
+        <button id="btnAddRem" class="btn">Agregar</button>
+      </div>
+      <div id="remList" class="list grid two" style="margin-top:8px"></div>
+    </section>
+
+    <!-- Admin -->
+    <section id="viewAdmin" class="hidden grid two" style="align-items:start">
+      <div class="panel">
+        <div style="font-weight:800">Usuarios</div>
+        <div class="grid four" style="margin-top:8px;gap:8px;grid-template-columns:160px 160px 140px 140px">
+          <input id="uUser" placeholder="usuario"><input id="uName" placeholder="Nombre">
+          <select id="uRole"><option value="mesero">mesero</option><option value="cocina">cocina</option><option value="bebidas">bebidas</option><option value="admin">admin</option></select>
+          <input id="uPin" placeholder="PIN">
+          <button id="btnSaveUser" class="btn" style="grid-column:1/-1;max-width:200px">Guardar usuario</button>
+        </div>
+        <div id="userList" class="list" style="margin-top:10px"></div>
+      </div>
+      <div class="panel">
+        <div style="font-weight:800">Ventas / Corte</div>
+        <div class="row" style="gap:8px;margin:8px 0"><button id="btnSalesToday" class="pill">Hoy</button><button id="btnSalesAll" class="pill">Todas</button><button id="btnCsv" class="pill">Exportar CSV</button></div>
+        <div id="salesSum" class="muted"></div>
+        <div id="salesList" class="list" style="margin-top:6px"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODALES -->
+  <dialog id="dlgMenu">
+    <form method="dialog" style="max-width:1000px;width:min(95vw,1000px)" class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center"><div style="font-weight:800">Editor de Menú</div><button class="pill">Cerrar</button></div>
+      <div class="grid three" style="margin-top:8px">
+        <input id="meName" placeholder="Nombre">
+        <input id="mePrice" placeholder="Precio">
+        <input id="meCat" placeholder="Categoría">
+        <select id="meDept"><option value="cocina">cocina</option><option value="bebidas">bebidas</option></select>
+        <input id="meImg" placeholder="Imagen (URL o data:)">
+        <input id="meStock" placeholder="Stock inicial (unid.)">
+      </div>
+      <div class="row" style="gap:8px;margin-top:8px"><button type="button" id="meAdd" class="btn">Agregar</button><button type="button" id="meExport" class="pill">Exportar JSON</button><button type="button" id="meReset" class="pill">Restaurar base</button></div>
+      <div id="meList" class="list grid two" style="margin-top:8px"></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgBrand">
+    <form method="dialog" style="max-width:720px;width:min(95vw,720px)" class="panel">
+      <div class="row" style="justify-content:space-between;align-items:center"><div style="font-weight:800">Ajustes del negocio</div><button class="pill">Cerrar</button></div>
+      <div class="grid two" style="margin-top:8px">
+        <input id="cfgName" placeholder="Nombre del negocio">
+        <input id="cfgSlogan" placeholder="Slogan">
+        <input id="cfgIva" placeholder="IVA %">
+        <input id="cfgTip" placeholder="Propina sugerida %">
+        <input id="cfgLogo" placeholder="Logo (URL o data:)">
+        <input id="cfgCurrency" placeholder="Símbolo moneda ($)">
+      </div>
+      <div class="row" style="margin-top:8px"><input type="file" id="cfgLogoFile" accept="image/*"><div class="muted" style="font-size:12px;margin-left:8px">Puedes subir una imagen (se guarda offline).</div></div>
+      <div class="row" style="justify-content:flex-end;margin-top:8px"><button id="btnSaveBrand" type="button" class="btn">Guardar ajustes</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgPrint">
+    <article id="printArea" style="background:#fff;color:#111;padding:10px;width:320px"></article>
+  </dialog>
+
+  <audio id="sndNew"><source src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAAAAAWGluZwAAAA8AAAACAAACcQAA" type="audio/mp3"></audio>
+
+  <script>
+  // ===== Estado =====
+  const $=s=>document.querySelector(s); const $$=s=>document.querySelectorAll(s);
+  const STORE={MENU:'posv3_menu',CFG:'posv3_cfg',USERS:'posv3_users',SALES:'posv3_sales',HOLDS:'posv3_holds',QUEUE:'posv3_queue',REM:'posv3_rems'};
+  const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+  const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+  const money=(n)=> (Number(n||0)).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+  let cfg=load(STORE.CFG)||{name:'El Sazón de María',slogan:'Cocina & Bebidas',iva:16,tip:10,logo:'',currency:'$'}; save(STORE.CFG,cfg);
+  let menu=load(STORE.MENU)||[
+    {id:'dx-chilaq-ver',name:'Chilaquiles Verdes',price:95,category:'Desayunos',dept:'cocina',img:'' ,stock:20},
+    {id:'dx-omelette',name:'Omelette de Queso',price:95,category:'Desayunos',dept:'cocina',img:'',stock:10},
+    {id:'ent-guac',name:'Guacamole con Totopos',price:95,category:'Entradas',dept:'cocina',img:'',stock:10},
+    {id:'beb-cafe',name:'Café americano',price:30,category:'Bebidas',dept:'bebidas',img:'',stock:50},
+    {id:'beb-refresco',name:'Refresco 355ml',price:25,category:'Bebidas',dept:'bebidas',img:'',stock:80}
+  ]; save(STORE.MENU,menu);
+  let users=load(STORE.USERS)||[
+    {u:'admin',name:'Administrador',role:'admin',pin:'1234'},
+    {u:'mesero',name:'Mesero 1',role:'mesero',pin:'1111'},
+    {u:'cocina',name:'Cocina',role:'cocina',pin:'2222'},
+    {u:'bebidas',name:'Bebidas',role:'bebidas',pin:'3333'}
+  ]; save(STORE.USERS,users);
+  let queue=load(STORE.QUEUE)||{cocina:[],bebidas:[]}; save(STORE.QUEUE,queue);
+  let holds=load(STORE.HOLDS)||[]; save(STORE.HOLDS,holds);
+  let sales=load(STORE.SALES)||[]; save(STORE.SALES,sales);
+  let rems=load(STORE.REM)||[]; save(STORE.REM,rems);
+  let sess=null; let cart=[];
+
+  // ===== Branding UI =====
+  function applyBrand(){ $('#brandName').textContent = cfg.name + ' — POS v3'; const l=$('#brandLogo'); l.style.backgroundImage = cfg.logo?`url(${cfg.logo})`:''; l.style.backgroundSize='cover'; l.style.backgroundPosition='center'; }
+  applyBrand();
+
+  // ===== Navegación =====
+  function show(id){ ['viewPos','viewProd','viewInv','viewPromos','viewNomina','viewRem','viewAdmin'].forEach(v=>$('#'+v).classList.add('hidden')); $('#'+id).classList.remove('hidden'); }
+  $('#navPos').onclick=()=>show('viewPos'); $('#navProd').onclick=()=>show('viewProd'); $('#navInv').onclick=()=>show('viewInv'); $('#navPromos').onclick=()=>show('viewPromos'); $('#navNomina').onclick=()=>show('viewNomina'); $('#navRem').onclick=()=>show('viewRem'); $('#navAdmin').onclick=()=>show('viewAdmin');
+  $('#btnFull').onclick=()=>{ if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{}); else document.exitFullscreen(); };
+
+  // ===== Helper: routing por rol =====
+  function routeByRole(){
+    if(!sess) return;
+    const navIds=['navPos','navProd','navInv','navPromos','navNomina','navRem','navAdmin'];
+    const showAll=()=>navIds.forEach(id=>{ const el=$('#'+id); if(el) el.style.display=''; });
+    const hide=(ids)=>ids.forEach(id=>{ const el=$('#'+id); if(el) el.style.display='none'; });
+    showAll();
+    switch(sess.role){
+      case 'mesero':
+        show('viewPos');
+        hide(['navProd','navInv','navPromos','navNomina','navRem','navAdmin']);
+        $('#inpMesero').value=sess.name||sess.u;
+        break;
+      case 'cocina':
+      case 'bebidas':
+        show('viewProd');
+        hide(['navPos','navInv','navPromos','navNomina','navRem','navAdmin']);
+        break;
+      case 'admin':
+      default:
+        show('viewPos');
+    }
+  }
+
+  // ===== Login =====
+  function doLogin(){
+    const u=$('#loginUser').value.trim();
+    const p=$('#loginPin').value.trim();
+    const x=users.find(a=>a.u===u && a.pin===p);
+    if(!x){ alert('Usuario o PIN incorrecto'); return }
+    sess={u:x.u,name:x.name,role:x.role};
+    $('#auth').classList.add('hidden');
+    routeByRole();
+  }
+  $('#btnLogin').onclick=doLogin;
+  $('#loginUser').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+  $('#loginPin').addEventListener('keydown',e=>{ if(e.key==='Enter') doLogin(); });
+  // Autofill primera vez para que puedas entrar rápido
+  if(!load('posv3_firstRun')){ $('#loginUser').value='admin'; $('#loginPin').value='1234'; localStorage.setItem('posv3_firstRun','1'); }
+
+  // Cerrar sesión
+  $('#btnLogout').onclick=()=>{ sess=null; $('#auth').classList.remove('hidden'); $('#loginUser').focus(); };
+
+  // ===== Catálogo POS =====
+  function cats(){ return Array.from(new Set(menu.map(m=>m.category))).sort() }
+  function renderCats(){ const cs=['Todo',...cats()]; $('#selCat').innerHTML=cs.map(c=>`<option>${c}</option>`).join('') }
+  function renderCatalog(){ const q=($('#search').value||'').toLowerCase(); const c=$('#selCat').value||'Todo'; const it=menu.filter(m=> (c==='Todo'||m.category===c) && (!q||m.name.toLowerCase().includes(q)) ); $('#catalog').innerHTML= it.map(m=>`<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div style="font-weight:700">${m.name}</div><div class="muted">$${money(m.price)}</div></div><div class="muted" style="font-size:12px">${m.category} · <span class="tag">${m.dept}</span> · stock ${m.stock??0}</div><button class="btn" data-add="${m.id}" style="margin-top:8px;width:100%">Agregar</button></div>`).join(''); $$('#catalog [data-add]').forEach(b=> b.onclick=()=>addToCart(b.dataset.add)); }
+  function addToCart(id){ const m=menu.find(x=>x.id===id); if(!m) return; const i=cart.findIndex(c=>c.id===id && (c.notes||'')==='' ); if(i>-1) cart[i].qty++; else cart.push({id:m.id,name:m.name,price:m.price,qty:1,dept:m.dept,notes:'',mods:[]}); renderCart(); }
+  $('#search').oninput=renderCatalog; $('#selCat').onchange=renderCatalog; $('#btnClear').onclick=()=>{ $('#search').value=''; $('#selCat').value='Todo'; renderCatalog(); };
+  renderCats(); renderCatalog();
+
+  // ===== Carrito =====
+  function renderCart(){ if(!cart.length){ $('#cart').innerHTML='<div class="muted">Agrega platillos…</div>'; } else { $('#cart').innerHTML= cart.map((c,i)=>`<div class="row" style="justify-content:space-between;align-items:center"><div><div>${c.name} <span class="kchip ${c.dept==='cocina'?'k':'d'}">${c.dept}</span></div><div class="muted status">$${money(c.price)} · <button data-note="${i}" class="pill">${c.notes?('Notas: '+c.notes):'Agregar nota'}</button></div></div><div class="row" style="gap:6px;align-items:center"><button data-dec="${i}" class="pill">–</button><div>${c.qty}</div><button data-inc="${i}" class="pill">+</button><button data-del="${i}" class="pill">✕</button></div></div>`).join(''); }
+    $$('#cart [data-inc]').forEach(b=> b.onclick=()=>{ cart[b.dataset.inc].qty++; renderCart(); });
+    $$('#cart [data-dec]').forEach(b=> b.onclick=()=>{ const j=b.dataset.dec; if(cart[j].qty>1) cart[j].qty--; else cart.splice(j,1); renderCart(); });
+    $$('#cart [data-del]').forEach(b=> b.onclick=()=>{ cart.splice(b.dataset.del,1); renderCart(); });
+    $$('#cart [data-note]').forEach(b=> b.onclick=()=>{ const j=b.dataset.note; const n=prompt('Notas del cliente', cart[j].notes||''); if(n!==null){ cart[j].notes=n; renderCart(); }});
+    calc();
+  }
+  renderCart();
+
+  function calc(){ const sub=cart.reduce((a,c)=>a+c.price*c.qty,0); const promoPct=Number($('#selPromo').value||0); const promo=sub*promoPct/100; const iva=(sub-promo)*Number(cfg.iva||0)/100; const tip=((sub-promo)+iva)*Number($('#tipPct').value||cfg.tip)/100; const total=sub-promo+iva+tip; $('#sumSub').textContent=money(sub); $('#sumPromo').textContent=money(promo); $('#sumIva').textContent=money(iva); $('#sumTip').textContent=money(tip); $('#sumTotal').textContent=money(total); return {sub,promo,iva,tip,total} }
+  $('#selPromo').onchange=calc; $('#tipPct').oninput=calc;
+
+  // Guardar mesa / holds
+  function renderHolds(){ $('#holds').innerHTML = holds.length? holds.map((h,i)=>`<div class="card"><div>${h.mesa} · ${h.mesero||''}</div><div class="muted">${h.items.reduce((a,b)=>a+b.qty,0)} artículos · $${money(h.total)}</div><div class="row" style="margin-top:6px"><button data-res="${i}" class="pill">Reanudar</button><button data-delh="${i}" class="pill">Eliminar</button></div></div>`).join('') : '<div class="muted">Sin mesas</div>'; $$('#holds [data-res]').forEach(b=> b.onclick=()=>{ const h=holds[b.dataset.res]; cart=h.items; $('#inpMesa').value=h.mesa; $('#inpMesero').value=h.mesero; renderCart(); }); $$('#holds [data-delh]').forEach(b=> b.onclick=()=>{ holds.splice(b.dataset.delh,1); save(STORE.HOLDS,holds); renderHolds(); }); }
+  renderHolds(); $('#btnHoldsClear').onclick=()=>{ if(confirm('¿Vaciar todas las mesas?')){ holds=[]; save(STORE.HOLDS,holds); renderHolds(); } };
+
+  $('#btnHold').onclick=()=>{ const mesa=($('#inpMesa').value||'Mostrador').trim(); const mesero=$('#inpMesero').value||''; const t=calc(); const ix=holds.findIndex(h=>h.mesa===mesa); const pack={mesa,mesero,items:JSON.parse(JSON.stringify(cart)),total:t.total}; if(ix>-1) holds[ix]=pack; else holds.push(pack); save(STORE.HOLDS,holds); renderHolds(); alert('Mesa guardada'); };
+
+  // Enviar a Producción
+  $('#btnSend').onclick=()=>{
+    if(!cart.length) return alert('Agrega artículos');
+    const mesa=($('#inpMesa').value||'Mostrador').trim(); const mesero=$('#inpMesero').value||''; const ticket='T'+Date.now(); const items=cart.map(c=>({id:c.id,name:c.name,qty:c.qty,dept:c.dept,notes:c.notes,status:'pendiente'})); const k=items.filter(i=>i.dept==='cocina'); const d=items.filter(i=>i.dept==='bebidas'); if(k.length){ queue.cocina.push({ticket,mesa,mesero,ts:new Date().toISOString(),items:k}); } if(d.length){ queue.bebidas.push({ticket,mesa,mesero,ts:new Date().toISOString(),items:d}); }
+    save(STORE.QUEUE,queue); renderQueues(); $('#sndNew').currentTime=0; $('#sndNew').play().catch(()=>{});
+    alert('Enviado a producción');
+  };
+
+  function ticketCard(q,ix,type){ const items=q.items.map((i,j)=>`<div class="row" style="justify-content:space-between;align-items:center"><div>${i.qty} × ${i.name}${i.notes?` <span class='muted'>( ${i.notes} )</span>`:''}</div><select data-status="${type}:${ix}:${j}"><option ${i.status==='pendiente'?'selected':''}>pendiente</option><option ${i.status==='preparación'?'selected':''}>preparación</option><option ${i.status==='detenido'?'selected':''}>detenido</option><option ${i.status==='no hay'?'selected':''}>no hay</option><option ${i.status==='listo'?'selected':''}>listo</option><option ${i.status==='cancelado'?'selected':''}>cancelado</option></select></div>`).join(''); return `<div class="card"><div style="font-weight:700">${q.mesa} · ${q.mesero||''}</div><div class="muted" style="font-size:12px">${new Date(q.ts).toLocaleTimeString()}</div>${items}<div class="row" style="gap:6px;margin-top:6px"><button class="pill" data-done="${type}:${ix}">Terminar ticket</button><button class="pill" data-delq="${type}:${ix}">Eliminar</button></div></div>` }
+  function renderQueues(){ $('#qK').innerHTML= queue.cocina.map((q,i)=>ticketCard(q,i,'k')).join('') || '<div class="muted">Sin tickets</div>'; $('#qD').innerHTML= queue.bebidas.map((q,i)=>ticketCard(q,i,'d')).join('') || '<div class="muted">Sin tickets</div>';
+    $$('#viewProd select[data-status]').forEach(s=> s.onchange=()=>{ const [t,ix,j]=s.dataset.status.split(':'); const arr=t==='k'?queue.cocina:queue.bebidas; arr[ix].items[j].status=s.value; save(STORE.QUEUE,queue); });
+    $$('#viewProd [data-done]').forEach(b=> b.onclick=()=>{ const [t,ix]=b.dataset.done.split(':'); const arr=t==='k'?queue.cocina:queue.bebidas; arr.splice(ix,1); save(STORE.QUEUE,queue); renderQueues(); });
+    $$('#viewProd [data-delq]').forEach(b=> b.onclick=()=>{ const [t,ix]=b.dataset.delq.split(':'); const arr=t==='k'?queue.cocina:queue.bebidas; arr.splice(ix,1); save(STORE.QUEUE,queue); renderQueues(); });
+  }
+  renderQueues();
+
+  // Cobro / Ticket
+  $('#btnCharge').onclick=()=>{
+    if(!cart.length) return alert('Agrega artículos'); const mesa=($('#inpMesa').value||'Mostrador').trim(); const mesero=$('#inpMesero').value||''; const k=calc(); const sale={id:'S'+Date.now(),mesa,mesero,items:JSON.parse(JSON.stringify(cart)),sub:k.sub,promo:k.promo,iva:k.iva,tip:k.tip,total:k.total,ts:new Date().toISOString()}; sales.push(sale); save(STORE.SALES,sales); printTicket(sale); cart=[]; renderCart(); };
+
+  function printTicket(s){ const cur=cfg.currency||'$'; const rows=s.items.map(i=>`${i.qty} × ${i.name}  ${cur}${money(i.qty*i.price)}${i.notes?'\n  Nota: '+i.notes:''}`).join('\n'); const html=`<div style="text-align:center;font-family:monospace"><div style='font-weight:700'>${cfg.name}</div><div>${cfg.slogan||''}</div><hr/><div>Mesa: ${s.mesa} · ${s.mesero}</div><div>${new Date(s.ts).toLocaleString('es-MX')}</div><hr/><pre style='text-align:left'>${rows}</pre><hr/><div>Sub: ${cur}${money(s.sub)}</div><div>Promo: -${cur}${money(s.promo)}</div><div>IVA: ${cur}${money(s.iva)}</div><div>Propina: ${cur}${money(s.tip)}</div><div style='font-weight:800'>TOTAL: ${cur}${money(s.total)}</div><div style='margin-top:6px'>¡Gracias!</div>`; $('#printArea').innerHTML=html; $('#dlgPrint').showModal(); setTimeout(()=>{ window.print(); $('#dlgPrint').close(); },180); }
+
+  // Inventario / lista
+  function renderInv(){ $('#invList').innerHTML = menu.map(m=>`<div class="card"><div class="row" style="justify-content:space-between;align-items:center"><div style="font-weight:700">${m.name}</div><div class="muted">$${money(m.price)}</div></div><div class="muted" style="font-size:12px">${m.category} · <span class="tag">${m.dept}</span></div><div class="row" style="gap:6px;margin-top:6px"><input data-stock="${m.id}" value="${m.stock??0}" style="width:90px"><button class="pill" data-incstock="${m.id}">+1</button><button class="pill" data-decstock="${m.id}">-1</button></div></div>`).join('');
+    $$('#invList [data-incstock]').forEach(b=> b.onclick=()=>{ const m=menu.find(x=>x.id===b.dataset.incstock); m.stock=(m.stock||0)+1; save(STORE.MENU,menu); renderInv(); });
+    $$('#invList [data-decstock]').forEach(b=> b.onclick=()=>{ const m=menu.find(x=>x.id===b.dataset.decstock); m.stock=Math.max(0,(m.stock||0)-1); save(STORE.MENU,menu); renderInv(); });
+    $$('#invList [data-stock]').forEach(i=> i.onchange=()=>{ const m=menu.find(x=>x.id===i.dataset.stock); m.stock=Number(i.value||0); save(STORE.MENU,menu); });
+  }
+  renderInv();
+
+  // Promos
+  $('#cfgPromo').value = 0; $('#btnSavePromo').onclick=()=>{ alert('Guardado'); };
+
+  // Nómina completa + impresión
+  const basePay=[
+    {u:'mesero',name:'Mesero 1',role:'mesero'},
+    {u:'cocina',name:'Cocina',role:'cocina'},
+    {u:'bebidas',name:'Bebidas',role:'bebidas'}
+  ];
+
+  function payCard(p){
+    return `<div class="card">
+      <div style="font-weight:700">${p.name} <span class="tag">${p.role}</span></div>
+      <div class="grid two" style="margin-top:6px">
+        <div>
+          <div class="muted" style="font-size:12px;margin:6px 0 2px">Percepciones</div>
+          <div class="grid two">
+            <label style="font-size:12px">Horas<input data-h="${p.u}" placeholder="Horas" value="40"></label>
+            <label style="font-size:12px">$/hora<input data-rate="${p.u}" placeholder="$/hora" value="60"></label>
+            <label style="font-size:12px">HE dobles<input data-hed="${p.u}" placeholder="Horas" value="0"></label>
+            <label style="font-size:12px">HE triples<input data-het="${p.u}" placeholder="Horas" value="0"></label>
+            <label style="font-size:12px">Días festivos<input data-holi="${p.u}" placeholder="días" value="0"></label>
+            <label style="font-size:12px">Vacaciones (días)<input data-vac="${p.u}" placeholder="días" value="0"></label>
+            <label style="font-size:12px">Bonos<input data-bonus="${p.u}" value="0"></label>
+            <label style="font-size:12px">Comisiones<input data-comm="${p.u}" value="0"></label>
+            <label style="font-size:12px">Otros ingresos<input data-oinc="${p.u}" value="0"></label>
+          </div>
+          <label class="row" style="align-items:center;gap:8px;margin-top:6px;font-size:12px"><input type="checkbox" data-valing="${p.u}"> Vales como ingreso</label>
+        </div>
+        <div>
+          <div class="muted" style="font-size:12px;margin:6px 0 2px">Deducciones</div>
+          <div class="grid two">
+            <label style="font-size:12px">ISR (% o $)<input data-disr="${p.u}" placeholder="9% o 300" value="9%"></label>
+            <label style="font-size:12px">IMSS (% o $)<input data-dimss="${p.u}" placeholder="3% o 200" value="3%"></label>
+            <label style="font-size:12px">INFONAVIT (% o $)<input data-dinf="${p.u}" placeholder="0% o 0" value="0"></label>
+            <label style="font-size:12px">Vales (monto)<input data-vales="${p.u}" value="0"></label>
+            <label style="font-size:12px">Préstamos<input data-prest="${p.u}" value="0"></label>
+            <label style="font-size:12px">Otros desc.<input data-odesc="${p.u}" value="0"></label>
+          </div>
+          <div class="row" style="gap:8px;margin-top:8px;align-items:end">
+            <label style="font-size:12px">Periodo
+              <select data-periodo="${p.u}"><option>semanal</option><option selected>quincenal</option><option>mensual</option></select>
+            </label>
+            <button class="pill" data-paycalc="${p.u}">Calcular</button>
+            <button class="pill" data-payprint="${p.u}">Imprimir recibo</button>
+          </div>
+        </div>
+      </div>
+      <div id="pay-${p.u}" class="muted" style="margin-top:6px"></div>
+    </div>`
+  }
+
+  function renderPayroll(){
+    $('#payList').innerHTML = basePay.map(payCard).join('');
+    $$('#viewNomina [data-paycalc]').forEach(b=> b.onclick=()=>calcPay(b.dataset.paycalc));
+    $$('#viewNomina [data-payprint]').forEach(b=> b.onclick=()=>printPay(b.dataset.payprint));
+  }
+
+  function valOf(u,key){ const el=document.querySelector(`[data-${key}="${u}"]`); if(!el) return 0; const raw=(el.value||'').toString().trim(); if(raw.endsWith('%')) return Number(raw.slice(0,-1))/100; return Number(raw||0); }
+  function isPct(raw){ return typeof raw==='string' && raw.trim().endsWith('%'); }
+
+  function getRaw(u,key){ const el=document.querySelector(`[data-${key}="${u}"]`); return el? (el.value||'').toString().trim() : '0'; }
+  function getBool(u,key){ const el=document.querySelector(`[data-${key}="${u}"]`); return !!(el && el.checked); }
+
+  function numFrom(raw){ raw=(raw||'').toString().trim(); if(raw.endsWith('%')) return {pct:Number(raw.slice(0,-1))/100,val:null}; return {pct:null,val:Number(raw||0)}; }
+
+  function calcPay(u){
+    const v=(k)=>Number((document.querySelector(`[data-${k}="${u}"]`)||{value:0}).value||0);
+    const r=(k)=>getRaw(u,k);
+    const period=(document.querySelector(`[data-periodo="${u}"]`)||{value:'quincenal'}).value;
+
+    const hrs=v('h'), rate=v('rate');
+    const hed=v('hed'), het=v('het');
+    const holi=v('holi'), vac=v('vac');
+    const bonus=v('bonus'), comm=v('comm'), oinc=v('oinc');
+
+    const base=hrs*rate;
+    const extraD=hed*rate*1.5;
+    const extraT=het*rate*2;
+    const holiPay=holi*8*rate*2;
+    const vacPay=vac*8*rate;
+
+    let valesIngreso=0, valesDed=Number((document.querySelector(`[data-vales="${u}"]`)||{value:0}).value||0);
+    if(getBool(u,'valing')){ valesIngreso=valesDed; valesDed=0; }
+
+    const bruto = base+extraD+extraT+holiPay+vacPay+bonus+comm+oinc+valesIngreso;
+
+    // Deducciones: si termina en % aplica sobre BRUTO, si no, se toma como monto
+    const isrR = numFrom(r('disr')); const imssR=numFrom(r('dimss')); const infR=numFrom(r('dinf'));
+    const isr = isrR.pct!=null ? bruto*isrR.pct : (isrR.val||0);
+    const imss = imssR.pct!=null ? bruto*imssR.pct : (imssR.val||0);
+    const infonavit = infR.pct!=null ? bruto*infR.pct : (infR.val||0);
+    const prest=v('prest'), odesc=v('odesc');
+
+    const ded = isr+imss+infonavit+valesDed+prest+odesc;
+    const net = bruto - ded;
+
+    $(`#pay-${u}`).innerHTML = `
+      <div>Bruto <b>$${money(bruto)}</b> · Deducciones <b>$${money(ded)}</b> · Neto <b>$${money(net)}</b></div>
+      <div class="muted" style="font-size:12px">Periodo: ${period}</div>`;
+
+    return {period,hrs,rate,hed,het,holi,vac,bonus,comm,oinc,base,extraD,extraT,holiPay,vacPay,valesIngreso,bruto,isr,imss,infonavit,valesDed,prest,odesc,ded,net};
+  }
+
+  function printPay(u){
+    const p=basePay.find(x=>x.u===u); const r=calcPay(u); const cur=cfg.currency||'$';
+    const html=`<div style='font-family:monospace'>
+      <div style='text-align:center;font-weight:700'>${cfg.name}</div>
+      <div style='text-align:center'>Recibo de pago (${r.period})</div>
+      <hr/>
+      <div>Empleado: ${p.name} (${p.role})</div>
+      <div>Fecha: ${new Date().toLocaleDateString('es-MX')}</div>
+      <hr/>
+      <div style='font-weight:700'>Percepciones</div>
+      <div>Base: ${r.hrs}h × ${cur}${money(r.rate)} = ${cur}${money(r.base)}</div>
+      <div>HE dobles: ${cur}${money(r.extraD)} · HE triples: ${cur}${money(r.extraT)}</div>
+      <div>Festivos: ${cur}${money(r.holiPay)} · Vacaciones: ${cur}${money(r.vacPay)}</div>
+      <div>Bonos: ${cur}${money(r.bonus)} · Comisiones: ${cur}${money(r.comm)} · Otros: ${cur}${money(r.oinc)}</div>
+      ${r.valesIngreso?`<div>Vales como ingreso: ${cur}${money(r.valesIngreso)}</div>`:''}
+      <div style='margin-top:4px'>Bruto: <b>${cur}${money(r.bruto)}</b></div>
+      <hr/>
+      <div style='font-weight:700'>Deducciones</div>
+      <div>ISR: ${cur}${money(r.isr)} · IMSS: ${cur}${money(r.imss)} · INFONAVIT: ${cur}${money(r.infonavit)}</div>
+      <div>Vales: ${cur}${money(r.valesDed)} · Préstamos: ${cur}${money(r.prest)} · Otros: ${cur}${money(r.odesc)}</div>
+      <div style='margin-top:4px'>Total deducciones: <b>${cur}${money(r.ded)}</b></div>
+      <hr/>
+      <div style='font-weight:800'>Neto a pagar: ${cur}${money(r.net)}</div>`;
+    $('#printArea').innerHTML=html; $('#dlgPrint').showModal(); setTimeout(()=>{window.print(); $('#dlgPrint').close();},180);
+  }
+  renderPayroll();
+
+  // Recordatorios
+  function renderRem(){ $('#remList').innerHTML = rems.map((r,i)=>`<div class="card"><div>${r.text}</div><div class="muted" style="font-size:12px">${new Date(r.ts).toLocaleString('es-MX')}</div><div class="row" style="margin-top:6px"><button class="pill" data-delrem='${i}'>Eliminar</button></div></div>`).join(''); $$('#remList [data-delrem]').forEach(b=> b.onclick=()=>{ rems.splice(b.dataset.delrem,1); save(STORE.REM,rems); renderRem(); }); }
+  $('#btnAddRem').onclick=()=>{ const t=$('#remText').value.trim(); if(!t) return; rems.unshift({text:t,ts:Date.now()}); save(STORE.REM,rems); $('#remText').value=''; renderRem(); };
+  renderRem();
+
+  // Admin: usuarios & ventas
+  function renderUsers(){ $('#userList').innerHTML = users.map((u,i)=>`<div class='row' style='justify-content:space-between;align-items:center;border-top:1px solid #0c4a5c;padding:6px 0'><div><b>${u.u}</b> · ${u.name} · <span class='tag'>${u.role}</span></div><div class='row' style='gap:6px'><button class='pill' data-editu='${i}'>Editar</button><button class='pill' data-deluser='${i}'>Eliminar</button></div></div>`).join(''); $$('#userList [data-editu]').forEach(b=> b.onclick=()=>{ const u=users[b.dataset.editu]; $('#uUser').value=u.u; $('#uName').value=u.name; $('#uRole').value=u.role; $('#uPin').value=u.pin; }); $$('#userList [data-deluser]').forEach(b=> b.onclick=()=>{ if(!confirm('¿Eliminar usuario?')) return; users.splice(b.dataset.deluser,1); save(STORE.USERS,users); renderUsers(); }); }
+  renderUsers();
+  $('#btnSaveUser').onclick=()=>{ const u=$('#uUser').value.trim(); if(!u) return; const ix=users.findIndex(x=>x.u===u); const row={u,name:$('#uName').value.trim()||u,role:$('#uRole').value, pin:($('#uPin').value||'0000')}; if(ix>-1) users[ix]=row; else users.push(row); save(STORE.USERS,users); renderUsers(); alert('Guardado'); };
+
+  function renderSales(today=false){ const list=today? sales.filter(s=> new Date(s.ts).toDateString()===new Date().toDateString()) : sales; const sum=list.reduce((a,s)=>a+s.total,0); $('#salesSum').textContent = `${list.length} tickets · $${money(sum)}`; $('#salesList').innerHTML = list.slice().reverse().map(s=>`<div class='row' style='justify-content:space-between;align-items:center;border-top:1px solid #0c4a5c;padding:6px 0'><div>${new Date(s.ts).toLocaleString('es-MX')} · ${s.mesa} · ${s.mesero||''}</div><div>$${money(s.total)}</div></div>`).join(''); }
+  renderSales(true); $('#btnSalesToday').onclick=()=>renderSales(true); $('#btnSalesAll').onclick=()=>renderSales(false); $('#btnCsv').onclick=()=>{ const rows=[["Folio","Fecha","Mesa","Mesero","Sub","Promo","IVA","Tip","Total"], ...sales.map(s=>[s.id,new Date(s.ts).toLocaleString('es-MX'),s.mesa,s.mesero,s.sub,s.promo,s.iva,s.tip,s.total])]; const csv=rows.map(r=>r.join(',')).join('\n'); const a=document.createElement('a'); a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv); a.download='ventas.csv'; a.click(); };
+
+  // Editor de menú
+  $('#btnMenuEditor').onclick=()=>{ renderMe(); $('#dlgMenu').showModal(); };
+  function renderMe(){ $('#meList').innerHTML = menu.map((m,i)=>`<div class='card'><div style='font-weight:700'>${m.name}</div><div class='muted' style='font-size:12px'>${m.category} · <span class='tag'>${m.dept}</span></div><div class='row' style='gap:6px;margin-top:6px'><button class='pill' data-meedit='${i}'>Editar</button><button class='pill' data-medel='${i}'>Eliminar</button></div></div>`).join(''); $$('#meList [data-meedit]').forEach(b=> b.onclick=()=>{ const m=menu[b.dataset.meedit]; $('#meName').value=m.name; $('#mePrice').value=m.price; $('#meCat').value=m.category; $('#meDept').value=m.dept; $('#meImg').value=m.img||''; $('#meStock').value=m.stock||0; }); $$('#meList [data-medel]').forEach(b=> b.onclick=()=>{ if(!confirm('¿Eliminar platillo?')) return; menu.splice(b.dataset.medel,1); save(STORE.MENU,menu); renderMe(); renderCatalog(); renderInv(); }); }
+  $('#meAdd').onclick=()=>{ const n=$('#meName').value.trim(); if(!n) return; const id=n.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'-'+Date.now().toString(36).slice(-4); const row={id,name:n,price:Number($('#mePrice').value||0),category:$('#meCat').value||'Varios',dept:$('#meDept').value,img:$('#meImg').value,stock:Number($('#meStock').value||0)}; menu.push(row); save(STORE.MENU,menu); renderCatalog(); renderInv(); renderMe(); };
+  $('#meExport').onclick=()=>{ const a=document.createElement('a'); a.href='data:application/json,'+encodeURIComponent(JSON.stringify(menu,null,2)); a.download='menu.json'; a.click(); };
+  $('#meReset').onclick=()=>{ if(!confirm('¿Restaurar base?')) return; menu=[...menu.slice(0,5)]; save(STORE.MENU,menu); renderCatalog(); renderInv(); renderMe(); };
+
+  // Ajustes del negocio
+  $('#btnBranding').onclick=()=>{ $('#cfgName').value=cfg.name; $('#cfgSlogan').value=cfg.slogan; $('#cfgIva').value=cfg.iva; $('#cfgTip').value=cfg.tip; $('#cfgLogo').value=cfg.logo; $('#cfgCurrency').value=cfg.currency||'$'; $('#dlgBrand').showModal(); };
+  $('#btnSaveBrand').onclick=()=>{ cfg.name=$('#cfgName').value||cfg.name; cfg.slogan=$('#cfgSlogan').value||''; cfg.iva=Number($('#cfgIva').value||0); cfg.tip=Number($('#cfgTip').value||0); cfg.logo=$('#cfgLogo').value||cfg.logo; cfg.currency=$('#cfgCurrency').value||'$'; save(STORE.CFG,cfg); applyBrand(); alert('Ajustes guardados'); };
+  $('#cfgLogoFile').onchange=(e)=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader(); r.onload=(ev)=>{ $('#cfgLogo').value=ev.target.result; }; r.readAsDataURL(f); };
+
+  // Acciones rápidas para probar si no hay sesión
+  window.addEventListener('keydown',(e)=>{ if(e.key==='\u001b') show('viewPos'); });
+  </script>
+
+</body>
+</html>
